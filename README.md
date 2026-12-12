@@ -25,6 +25,8 @@ Then visit `http://localhost:8000`.
 
 New sign-ups are always students. Never grant the `admin` role through the registration form. Firebase web configuration is safe to include in a client app; access control is enforced by the Firebase security rules, not by hiding the config.
 
+Authentication uses browser-session persistence and clears any existing signed-in state on page load. Users must enter their credentials again after reloading or reopening a portal.
+
 ## Features
 
 - Email/password sign-up and sign-in

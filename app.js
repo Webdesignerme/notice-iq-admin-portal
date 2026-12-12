@@ -14,6 +14,7 @@ const departments = [
 ];
 const departmentTones = ["purple", "green", "orange", "blue", "pink"];
 const adminPortal = document.body.dataset.portal === "admin";
+const ADMIN_PORTAL_HANDOFF_KEY = "notice-iq-admin-portal-handoff";
 
 const authView = $("#auth-view");
 const appView = $("#app-view");
@@ -42,11 +43,13 @@ let toastTimer;
 let registrationInProgress = false;
 let profileLoadUid = null;
 let initializeApp;
+let browserSessionPersistence;
 let createUserWithEmailAndPassword;
 let deleteUser;
 let getAuth;
 let onAuthStateChanged;
 let signInWithEmailAndPassword;
+let setPersistence;
 let signOut;
 let updateProfile;
 let addDoc;
@@ -87,11 +90,19 @@ async function initializeFirebase() {
       import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js"),
     ]);
     initializeApp = appModule.initializeApp;
-    ({ createUserWithEmailAndPassword, deleteUser, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateProfile } = authModule);
+    ({ browserSessionPersistence, createUserWithEmailAndPassword, deleteUser, getAuth, onAuthStateChanged, setPersistence, signInWithEmailAndPassword, signOut, updateProfile } = authModule);
     ({ addDoc, collection, deleteDoc, doc, getDoc, initializeFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } = firestoreModule);
     ({ deleteObject, getDownloadURL, getStorage, ref, uploadBytes } = storageModule);
     const firebaseApp = initializeApp(firebaseConfig);
     auth = getAuth(firebaseApp);
+    const portalHandoffUid = sessionStorage.getItem(ADMIN_PORTAL_HANDOFF_KEY);
+    sessionStorage.removeItem(ADMIN_PORTAL_HANDOFF_KEY);
+    await auth.authStateReady();
+    const isAdminPortalHandoff = adminPortal && portalHandoffUid === auth.currentUser?.uid;
+    if (auth.currentUser && !isAdminPortalHandoff) {
+      await signOut(auth);
+    }
+    await setPersistence(auth, browserSessionPersistence);
     db = initializeFirestore(firebaseApp, { experimentalAutoDetectLongPolling: true });
     storage = getStorage(firebaseApp);
     onAuthStateChanged(auth, handleAuthChange);
@@ -257,6 +268,7 @@ async function handleAuthChange(user) {
       return;
     }
     if (!adminPortal && isAdmin) {
+      sessionStorage.setItem(ADMIN_PORTAL_HANDOFF_KEY, user.uid);
       window.location.replace("admin.html");
       return;
     }
